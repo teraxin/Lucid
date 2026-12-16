@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Lucid Trading</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lucid Trading">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#05070b;--fg:#e8edf5;--mut:#7d8798;--line:#1a212c;--acc:#7fb0ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}}
+:root[data-theme="light"]{--bg:#05070b}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(5,7,11,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header img{width:36px;height:36px;border-radius:50%}
+header h1{font-size:18px;font-weight:600;letter-spacing:.02em;margin:0;flex:1}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.add{background:var(--fg);color:#05070b;border-color:var(--fg);font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;padding:3px}
+#grid button{padding:0;border:0;border-radius:0;aspect-ratio:1;overflow:hidden;background:#0c1017}
+#grid img{width:100%;height:100%;object-fit:cover;display:block}
+.empty{text-align:center;color:var(--mut);padding:18vh 24px;line-height:1.6}
+.empty img{width:96px;height:96px;border-radius:50%;display:block;margin:0 auto 20px}
+#view{position:fixed;inset:0;background:#000;z-index:20;display:none;touch-action:pan-y}
+#view.on{display:block}
+#view img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#view .bar{position:absolute;left:0;right:0;display:flex;justify-content:space-between;padding:14px;z-index:2}
+#view .top{top:env(safe-area-inset-top,0px)}#view .bot{bottom:env(safe-area-inset-bottom,0px);justify-content:center;gap:10px}
+#view button{background:rgba(20,24,32,.7);backdrop-filter:blur(8px)}
+#count{align-self:center;color:var(--mut);font-size:14px}
+</style></head><body>
+<header><img src="icon-192.png" alt=""><h1>Lucid Trading</h1><button class="add" id="add">Добавить</button></header>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<main><div id="grid"></div><div class="empty" id="empty"><img src="icon-192.png" alt="">Галерея пуста.<br>Нажми «Добавить» и выбери фото.</div></main>
+<div id="view" role="dialog" aria-label="Просмотр фото"><div class="bar top"><button id="close">Закрыть</button><span id="count"></span><button id="del">Удалить</button></div><img id="big" alt=""><div class="bar bot"><button id="prev" aria-label="Назад">‹</button><button id="next" aria-label="Вперёд">›</button></div></div>
+<script>
+let db=null,items=[],cur=0;
+const $=id=>document.getElementById(id);
+function open(){return new Promise(r=>{try{const q=indexedDB.open("lucid",1);q.onupgradeneeded=()=>q.result.createObjectStore("p",{keyPath:"id",autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
+function all(){return new Promise(r=>{if(!db)return r([]);try{const q=db.transaction("p").objectStore("p").getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])}catch(e){r([])}})}
+function put(b){return new Promise(r=>{if(!db)return r();try{const t=db.transaction("p","readwrite");t.objectStore("p").add({blob:b});t.oncomplete=()=>r();t.onerror=()=>r()}catch(e){r()}})}
+function rm(id){return new Promise(r=>{if(!db)return r();try{const t=db.transaction("p","readwrite");t.objectStore("p").delete(id);t.oncomplete=()=>r()}catch(e){r()}})}
+async function load(){const rows=await all();items.forEach(i=>URL.revokeObjectURL(i.url));items=rows.map(x=>({id:x.id,url:URL.createObjectURL(x.blob)}));render()}
+function render(){const g=$("grid");g.innerHTML="";items.forEach((it,i)=>{const b=document.createElement("button");b.setAttribute("aria-label","Фото "+(i+1));const im=document.createElement("img");im.src=it.url;im.loading="lazy";im.alt="";b.appendChild(im);b.onclick=()=>show(i);g.appendChild(b)});$("empty").style.display=items.length?"none":"block"}
+function show(i){cur=(i+items.length)%items.length;$("big").src=items[cur].url;$("count").textContent=(cur+1)+" / "+items.length;$("view").classList.add("on");
+ if(!document.fullscreenElement&&$("view").requestFullscreen){try{$("view").requestFullscreen().catch(()=>{})}catch(e){}}}
+function hide(){$("view").classList.remove("on");if(document.fullscreenElement){try{document.exitFullscreen()}catch(e){}}}
+$("add").onclick=()=>$("file").click();
+$("file").onchange=async e=>{for(const f of e.target.files)await put(f);e.target.value="";load()};
+$("close").onclick=hide;
+$("prev").onclick=()=>show(cur-1);$("next").onclick=()=>show(cur+1);
+$("del").onclick=async()=>{if(!items.length)return;const id=items[cur].id;await rm(id);await load();if(items.length)show(Math.min(cur,items.length-1));else hide()};
+document.addEventListener("keydown",e=>{if(!$("view").classList.contains("on"))return;if(e.key==="Escape")hide();if(e.key==="ArrowLeft")show(cur-1);if(e.key==="ArrowRight")show(cur+1)});
+let sx=null;$("view").addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});
+$("view").addEventListener("touchend",e=>{if(sx===null)return;const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>50)show(cur+(d<0?1:-1));sx=null});
+open().then(d=>{db=d;load()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
